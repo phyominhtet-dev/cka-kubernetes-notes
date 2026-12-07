@@ -1,0 +1,149 @@
+# kubectl Command Reference
+
+A focused quick reference for the commands practiced so far. Replace placeholders such as `<pod-name>` with actual resource names.
+
+## 1. Context and cluster
+
+```bash
+kubectl config current-context
+kubectl get nodes -o wide
+kubectl get pods -A
+```
+
+- `current-context` confirms which cluster context kubectl will use.
+- `get nodes -o wide` shows nodes and additional network/runtime details.
+- `get pods -A` lists Pods across namespaces.
+
+## 2. Inspect resources
+
+```bash
+kubectl get pods
+kubectl get pods --show-labels
+kubectl get deployments
+kubectl get rs
+kubectl get svc
+kubectl describe pod <pod-name>
+kubectl describe svc <service-name>
+kubectl get endpoints <service-name>
+```
+
+- `get`: list or inspect resources in a concise format.
+- `describe`: show detailed resource information and related events.
+- `--show-labels`: include resource labels in the output.
+
+Note: `kubectl get all` lists common resource types in the current namespace. It does not literally list every Kubernetes resource type.
+
+## 3. Create Pods and Deployments
+
+```bash
+kubectl run nginx --image=nginx
+kubectl create deployment nginx-app --image=nginx --replicas=3
+```
+
+For `kubectl run`, the first positional argument is the Pod name. The `--image` value is the container image. The default container name is derived from the Pod name, but can be changed in a manifest.
+
+## 4. Generate YAML without creating resources
+
+```bash
+kubectl run nginx --image=nginx --dry-run=client -o yaml
+kubectl create deployment nginx-app --image=nginx --replicas=3 --dry-run=client -o yaml
+```
+
+- `--dry-run=client`: generate/validate the request client-side without creating the resource on the cluster.
+- `-o yaml`: print YAML output.
+
+Recommended workflow:
+
+1. Generate starter YAML with `--dry-run=client -o yaml`.
+2. Redirect it to a file if needed.
+3. Edit fields such as labels, selectors, ports, replicas and commands.
+4. Apply the manifest.
+5. Verify with `get`, `describe` and logs.
+
+Imperative generation is a speed aid, not a replacement for understanding YAML.
+
+## 5. Apply and delete manifests
+
+```bash
+kubectl apply -f file.yaml
+kubectl delete -f file.yaml
+```
+
+`apply` creates a resource when absent and updates the same resource identity when present. It does not create a duplicate with the same kind/name/namespace. Some fields are immutable or restricted and may require a planned replacement.
+
+## 6. Scaling
+
+```bash
+kubectl scale deployment <deployment-name> --replicas=5
+kubectl scale rs <replicaset-name> --replicas=4
+kubectl scale --replicas=5 -f new-replica-set.yaml
+```
+
+Always verify the new desired and ready replica counts:
+
+```bash
+kubectl get deployments
+kubectl get rs
+kubectl get pods
+```
+
+## 7. Labels and Services
+
+```bash
+kubectl get pods --show-labels
+kubectl get svc --show-labels
+kubectl describe svc <service-name>
+kubectl get endpoints <service-name>
+```
+
+The Service's `spec.selector` matches Pod labels. Check every selector key/value against the Pod labels.
+
+## 8. Logs and commands inside a container
+
+```bash
+kubectl logs <pod-name>
+kubectl exec -it <pod-name> -- sh
+```
+
+For a Pod with multiple containers, specify the target container with `-c <container-name>`.
+
+## 9. Rollout and rollback
+
+```bash
+kubectl rollout history deployment/<deployment-name>
+kubectl rollout undo deployment/<deployment-name>
+```
+
+These commands were added as a quick reference for the next Deployment lesson. Practice and verify behavior before treating the topic as completed.
+
+## 10. Export an existing object
+
+```bash
+kubectl get pod <pod-name> -o yaml > exported-pod.yaml
+```
+
+This writes the existing Pod definition to a local file. It does not rename the Pod. Exported YAML may contain generated metadata and status fields; clean it before reusing it as a new manifest.
+
+## 11. Fast meaning map
+
+| Command pattern | Meaning |
+|---|---|
+| `get` | List or inspect |
+| `describe` | Detailed information and events |
+| `apply -f` | Create/update from a manifest |
+| `run` | Create a Pod |
+| `scale` | Change desired replica count |
+| `logs` | Read container output |
+| `exec` | Run a command inside a container |
+| `delete` | Remove a resource |
+| `rollout history` | Inspect Deployment revisions |
+| `rollout undo` | Roll back a Deployment |
+
+## 12. Common command mistakes
+
+- Kubernetes flags are case-sensitive.
+- Use `kubectl create deployment`, not `kubectl create development`.
+- Use `--replicas`, not `--replica`.
+- Use `targetPort` and `nodePort` with their exact capitalization in YAML.
+- The resource name in `kubectl get` is not a label selector.
+- A Service selects Pods through `spec.selector`, not through Service `metadata.labels`.

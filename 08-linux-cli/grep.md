@@ -69,6 +69,9 @@ The pipe sends the output of one command to the next command.
 # Find a Pod name across all Namespaces
 kubectl get pods -A | grep redis
 
+# Find the blue Pod and read its Namespace from the first output column
+kubectl get pods -A | grep blue
+
 # Find lines containing error (case-insensitive)
 kubectl get pods -A | grep -i error
 

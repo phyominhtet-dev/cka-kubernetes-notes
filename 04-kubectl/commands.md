@@ -213,3 +213,36 @@ ResourceQuota constrains aggregate object counts and/or resource consumption for
 - General form: `<service-name>.<namespace>.svc.<cluster-domain>`.
 - `cluster.local` is a common default cluster domain; the configured domain may differ.
 - DNS resolution does not bypass NetworkPolicy or other connection restrictions.
+
+
+## 15. Linux text search with grep
+
+`grep` searches text for matching patterns. It can filter files and command output.
+
+```bash
+# Search for a word in a file
+grep "error" app.log
+
+# Ignore case / show line numbers / invert match / count matching lines
+grep -i error app.log
+grep -n ERROR app.log
+grep -v ERROR app.log
+grep -c ERROR app.log
+
+# Match either pattern (extended regular expressions)
+grep -E "ERROR|WARNING" app.log
+
+# Show nearby context
+grep -A 2 ERROR app.log
+grep -B 2 ERROR app.log
+grep -C 2 ERROR app.log
+
+# Search command output with a pipe
+kubectl get pods -A | grep redis
+ps -aux | grep kube-apiserver
+journalctl -u kubelet | grep -i error
+```
+
+Common options: `-i` ignore case, `-w` whole word, `-n` line numbers, `-v` invert match, `-c` count matching lines, `-r` recursive search, `-l` matching filenames, `-o` matched text only, `-E` extended regex, `-F` fixed string, `-A/-B/-C` context lines.
+
+Note: grep filters text; it does not interpret Kubernetes status. Use `kubectl get`, `describe` and `logs` to inspect actual resource states and events. See the [Linux CLI grep guide](../08-linux-cli/grep.md).

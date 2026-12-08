@@ -147,3 +147,69 @@ This writes the existing Pod definition to a local file. It does not rename the 
 - Use `targetPort` and `nodePort` with their exact capitalization in YAML.
 - The resource name in `kubectl get` is not a label selector.
 - A Service selects Pods through `spec.selector`, not through Service `metadata.labels`.
+
+
+## 13. Namespace commands
+
+```bash
+# List Namespaces
+kubectl get namespaces
+kubectl get ns
+
+# Create a Namespace
+kubectl create namespace dev
+
+# List Pods in a specific Namespace
+kubectl get pods -n dev
+kubectl get pods --namespace=prod
+
+# List Pods in every Namespace
+kubectl get pods -A
+kubectl get pods --all-namespaces
+
+# Set the current context's default Namespace
+kubectl config set-context --current --namespace=dev
+
+# Set the current context back to default
+kubectl config set-context --current --namespace=default
+
+# Show the current context and its Namespace setting
+kubectl config current-context
+kubectl config view --minify
+
+# View labels in a Namespace and filter by label
+kubectl get pods -n dev --show-labels
+kubectl get pods -n dev -l app=backend
+```
+
+- `-n` selects a Namespace for one command.
+- `-A` lists across all Namespaces.
+- `set-context --current --namespace=...` changes the default Namespace for the current kubeconfig context; it does not move or modify resources.
+- Namespace is a logical resource scope, not a Node or a separate Cluster.
+- Pods from different Namespaces can run on the same Node.
+
+## 14. ResourceQuota commands
+
+Create or apply a ResourceQuota manifest:
+
+```bash
+kubectl create -f compute-quota.yaml
+kubectl apply -f compute-quota.yaml
+```
+
+Inspect the quota and current usage:
+
+```bash
+kubectl get resourcequota -n dev
+kubectl describe resourcequota compute-quota -n dev
+```
+
+ResourceQuota constrains aggregate object counts and/or resource consumption for a Namespace. CPU and memory request/limit entries are totals across the Namespace, not per-Pod values. When request/limit quotas are configured, Pods must satisfy them; a configured LimitRange may supply defaults when values are omitted.
+
+### Service DNS across Namespaces
+
+- Same Namespace: a Service can usually be reached by its short name, such as `db-service`.
+- Different Namespace: use a qualified name, such as `db-service.dev.svc.cluster.local`.
+- General form: `<service-name>.<namespace>.svc.<cluster-domain>`.
+- `cluster.local` is a common default cluster domain; the configured domain may differ.
+- DNS resolution does not bypass NetworkPolicy or other connection restrictions.

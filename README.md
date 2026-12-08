@@ -29,6 +29,7 @@ A practical knowledge base for Kubernetes administration and Certified Kubernete
 | [04 – kubectl](04-kubectl/commands.md) | Command reference and YAML workflow |
 | [05 – Hands-on Labs](05-hands-on-labs/README.md) | Service, ReplicaSet and Deployment exercises |
 | [06 – Exam Tips](06-exam-tips/command-patterns.md) | Command patterns, reminders and common mistakes |
+| [07 – Namespaces](07-namespaces/README.md) | Namespace scope, isolation, Service DNS, switching and quotas |
 
 ## Study approach
 
@@ -51,6 +52,9 @@ Imperative commands and `--dry-run=client -o yaml` are useful for generating sta
 - [x] Service fundamentals: ClusterIP and NodePort
 - [x] Service selectors, labels, ports and endpoints
 - [x] In-cluster ClusterIP connectivity test
+- [x] Namespace fundamentals, logical isolation and Namespace switching
+- [x] Service DNS across Namespaces
+- [x] ResourceQuota and LimitRange fundamentals
 - [ ] Deployment rolling updates and rollback
 - [ ] Remaining CKA domains and timed practice
 

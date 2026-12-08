@@ -145,3 +145,19 @@ kubectl get pods -n dev -l app=backend
 - `set-context --current --namespace=...` changes the default Namespace for the current context.
 - Service DNS can include Service name, Namespace, `svc`, and cluster domain.
 - Namespace alone does not guarantee network or security isolation.
+
+
+## Hands-on lab: locate a Pod and resolve a Service
+
+See [Namespace discovery and Service DNS lab](../05-hands-on-labs/namespace-dns-lab.md).
+
+Quick commands:
+
+```bash
+kubectl get pods -A | grep blue
+kubectl get svc -n marketing
+kubectl describe svc redis-db-service -n marketing
+kubectl get endpoints redis-db-service -n marketing
+```
+
+In the lab, `blue` was in `marketing`. The Redis target was Service `redis-db-service` on port `6379`. Since the app and Service shared the `marketing` Namespace, the shortest DNS name was `redis-db-service`.

@@ -30,6 +30,7 @@ A practical knowledge base for Kubernetes administration and Certified Kubernete
 | [05 – Hands-on Labs](05-hands-on-labs/README.md) | Service, ReplicaSet and Deployment exercises |
 | [06 – Exam Tips](06-exam-tips/command-patterns.md) | Command patterns, reminders and common mistakes |
 | [07 – Namespaces](07-namespaces/README.md) | Namespace scope, isolation, Service DNS, switching and quotas |
+| [08 – Linux CLI](08-linux-cli/README.md) | Linux text search and filtering with grep |
 
 ## Study approach
 

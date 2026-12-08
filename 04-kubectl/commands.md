@@ -280,3 +280,35 @@ Observed task data:
 An earlier attempt against `blue-service.marketing.svc.cluster.local:8080` timed out because it targeted the Blue application Service, not the Redis Service required by the task. Do not treat that as proof that DNS is broken.
 
 See [Namespace discovery and Service DNS lab](../05-hands-on-labs/namespace-dns-lab.md).
+
+
+## 17. Imperative vs Declarative command workflow
+
+See the dedicated [Imperative vs Declarative guide](../09-imperative-vs-declarative/README.md).
+
+Quick reference:
+
+```bash
+# Imperative: create a Pod
+kubectl run nginx --image=nginx
+
+# Generate YAML without creating the Pod
+kubectl run nginx --image=nginx --dry-run=client -o yaml
+
+# Save generated YAML to a local file
+kubectl run nginx --image=nginx --dry-run=client -o yaml > nginx.yaml
+
+# Declarative: create or update from YAML
+kubectl apply -f nginx.yaml
+
+# Imperative update examples
+kubectl scale deployment nginx --replicas=4
+kubectl set image deployment/nginx nginx=nginx:1.18
+kubectl expose pod redis --port=6379 --name=redis-service
+```
+
+Remember:
+- YAML is a file format, not an approach by itself.
+- `kubectl create -f` and `kubectl replace -f` are imperative object-management commands.
+- `kubectl apply -f` is the declarative create/update workflow.
+- When generating Service YAML, inspect `spec.selector` and match it to the target Pod labels.

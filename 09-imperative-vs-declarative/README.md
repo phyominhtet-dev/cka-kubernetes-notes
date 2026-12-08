@@ -166,3 +166,8 @@ kubectl set image deployment/<deployment-name> <container-name>=<new-image>
 - `apply -f` = declarative create/update.
 - `expose` = generate/create a Service for an existing workload; verify selectors.
 - YAML format alone does not make a workflow declarative: `create -f` is imperative; `apply -f` is declarative.
+
+
+## Hands-on lab
+
+Practice these commands and schema-discovery tasks in the [Imperative Commands hands-on lab](../05-hands-on-labs/imperative-commands-lab.md).

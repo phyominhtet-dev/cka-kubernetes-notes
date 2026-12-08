@@ -31,6 +31,7 @@ A practical knowledge base for Kubernetes administration and Certified Kubernete
 | [06 – Exam Tips](06-exam-tips/command-patterns.md) | Command patterns, reminders and common mistakes |
 | [07 – Namespaces](07-namespaces/README.md) | Namespace scope, isolation, Service DNS, switching and quotas |
 | [08 – Linux CLI](08-linux-cli/README.md) | Linux text search and filtering with grep |
+| [09 – Imperative vs Declarative](09-imperative-vs-declarative/README.md) | kubectl commands, dry-run YAML generation, object operations and CKA workflow |
 
 ## Study approach
 

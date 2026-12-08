@@ -246,3 +246,37 @@ journalctl -u kubelet | grep -i error
 Common options: `-i` ignore case, `-w` whole word, `-n` line numbers, `-v` invert match, `-c` count matching lines, `-r` recursive search, `-l` matching filenames, `-o` matched text only, `-E` extended regex, `-F` fixed string, `-A/-B/-C` context lines.
 
 Note: grep filters text; it does not interpret Kubernetes status. Use `kubectl get`, `describe` and `logs` to inspect actual resource states and events. See the [Linux CLI grep guide](../08-linux-cli/grep.md).
+
+
+## 16. Namespace discovery and Service DNS lab
+
+```bash
+# Find a Pod named blue across all Namespaces
+kubectl get pods -A | grep blue
+
+# Inspect Services in the marketing Namespace
+kubectl get svc -n marketing
+
+# Inspect the Redis Service and its ports
+kubectl describe svc redis-db-service -n marketing
+
+# Check the Redis Service endpoints
+kubectl get endpoints redis-db-service -n marketing
+
+# List Pods in marketing
+kubectl get pods -n marketing
+```
+
+Observed task data:
+- Pod `blue` was in Namespace `marketing`.
+- `blue-service` was a NodePort Service: Service port `8080`, NodePort `30082`.
+- `redis-db-service` was a ClusterIP Service with Service port `6379`.
+- The Blue application task specified Redis Service `redis-db-service`, which sends traffic to Pod `redis-db`. Both were in `marketing`.
+
+**Shortest same-Namespace DNS name:** `redis-db-service`  
+**Host Port:** `6379`  
+**Full DNS form:** `redis-db-service.marketing.svc.cluster.local`
+
+An earlier attempt against `blue-service.marketing.svc.cluster.local:8080` timed out because it targeted the Blue application Service, not the Redis Service required by the task. Do not treat that as proof that DNS is broken.
+
+See [Namespace discovery and Service DNS lab](../05-hands-on-labs/namespace-dns-lab.md).

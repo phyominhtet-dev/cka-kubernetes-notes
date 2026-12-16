@@ -4,7 +4,7 @@ CKA Scheduling notes based on the KodeKloud curriculum and hands-on practice.
 
 ## Progress
 
-- [x] Lessons completed: 2/39 (Manual Scheduling; Labels and Selectors)
+- [x] Lessons completed: 3/39 (Manual Scheduling; Labels and Selectors; Taints and Tolerations)
 - Status: In progress
 - Lab: Ubuntu 24, k3d, kubectl; KodeKloud hands-on lab
 
@@ -255,3 +255,89 @@ Before asking for help:
 6. Ask for a review only after attempting the task independently.
 
 Do not mark a topic complete just because the video was watched. Completion means the concept can be explained and the required lab can be performed without step-by-step prompting.
+
+
+---
+
+## 03 – Taints and Tolerations
+
+### Core concepts
+
+- A **taint** is applied to a Node. It repels Pods that do not have a matching toleration.
+- A **toleration** is configured on a Pod. It allows the Pod to be considered for Nodes with matching taints; it does not guarantee placement on that Node.
+- A toleration does not force a Pod onto a Node. Other scheduling requirements still apply.
+- `NoSchedule`: new Pods without a matching toleration are not scheduled onto the tainted Node. Existing Pods are not evicted just because this taint is added.
+- `PreferNoSchedule`: the scheduler tries to avoid the Node, but it is a soft preference.
+- `NoExecute`: affects scheduling and can evict already-running Pods that do not tolerate the taint (subject to `tolerationSeconds`, if specified).
+
+### Taint and toleration matching
+
+Node taint used in the hands-on lab:
+
+```text
+spray=mortein:NoSchedule
+```
+
+Matching Pod toleration:
+
+```yaml
+tolerations:
+  - key: spray
+    operator: Equal
+    value: mortein
+    effect: NoSchedule
+```
+
+- With `operator: Equal`, key, value, and effect must match.
+- With `operator: Exists`, the key and effect must match; the value is not specified.
+- The toleration field is plural: `tolerations`, and it is a list (use `-`).
+
+### Useful commands
+
+```bash
+# Inspect a Node's taints
+kubectl describe node node01 | grep -i taint
+
+# Add a taint
+kubectl taint nodes node01 spray=mortein:NoSchedule
+
+# Remove a taint by its key
+kubectl taint nodes node01 spray-
+
+# Generate a Pod manifest without creating the Pod
+kubectl run bee --image=nginx --dry-run=client -o yaml > bee.yaml
+
+# Apply the edited manifest and verify
+kubectl apply -f bee.yaml
+kubectl get pods -o wide
+kubectl describe pod bee
+```
+
+To remove a taint, use the exact full key shown by `kubectl describe node`. In the lab, the control-plane taint key was `node-role.kubernetes.io/control-plane`; the shorter `control-plane` string was not the full key.
+
+### Lab observations
+
+- Confirmed that `node01` initially had no taint, then added `spray=mortein:NoSchedule`.
+- Created `mosquito` with the `nginx` image and no matching toleration. It remained Pending while both available Nodes had `NoSchedule` taints.
+- Inspected the `controlplane` Node and found `node-role.kubernetes.io/control-plane:NoSchedule`.
+- Removed that control-plane taint using its full key. The `mosquito` Pod subsequently became Running on an eligible Node.
+- Generated `bee.yaml` with `kubectl run --dry-run=client -o yaml`, added the matching `spray=mortein:NoSchedule` toleration, applied it, and verified that `bee` became Running.
+- The KodeKloud lab accepted the checks for the Pod name/image, toleration key/value/effect, and Running status.
+
+### CKA exam reminders
+
+- Taint = Node-side rule; toleration = Pod-side permission.
+- Toleration means “allowed,” not “must be scheduled here.”
+- `NoSchedule` blocks new non-tolerating Pods; it does not evict existing Pods.
+- `PreferNoSchedule` is a soft avoidance preference.
+- `NoExecute` can evict non-tolerating Pods already running on the Node.
+- When removing a taint, copy the complete key from `kubectl describe node` and append `-`.
+
+### Practice status
+
+- [x] Completed the KodeKloud Taints and Tolerations hands-on lab (12 questions).
+- [x] Inspected Node taints with `kubectl describe node`.
+- [x] Added and removed Node taints.
+- [x] Created a Pod without a toleration and observed Pending scheduling behavior.
+- [x] Generated a Pod YAML using `--dry-run=client -o yaml`.
+- [x] Added a matching `Equal` toleration and verified the Pod reached Running.

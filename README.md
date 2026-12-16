@@ -32,7 +32,7 @@ A practical knowledge base for Kubernetes administration and Certified Kubernete
 | [07 – Namespaces](07-namespaces/README.md) | Namespace scope, isolation, Service DNS, switching and quotas |
 | [08 – Linux CLI](08-linux-cli/README.md) | Linux text search and filtering with grep |
 | [09 – Imperative vs Declarative](09-imperative-vs-declarative/README.md) | kubectl commands, dry-run YAML generation, object operations and CKA workflow |
-| [10 – YAML Workflow](10-yaml-workflow/README.md) | YAML structure, dry-run generation, editing with Vim, tolerations, apply and verification |
+| [11 – YAML Workflow](11-yaml-workflow/README.md) | YAML structure, dry-run generation, editing with Vim, tolerations, apply and verification |
 
 ## Study approach
 

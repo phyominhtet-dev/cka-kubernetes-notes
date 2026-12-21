@@ -341,3 +341,134 @@ To remove a taint, use the exact full key shown by `kubectl describe node`. In t
 - [x] Created a Pod without a toleration and observed Pending scheduling behavior.
 - [x] Generated a Pod YAML using `--dry-run=client -o yaml`.
 - [x] Added a matching `Equal` toleration and verified the Pod reached Running.
+
+
+---
+
+## 04 – Node Selectors and Node Affinity
+
+### Node Selector
+
+- A `nodeSelector` is a simple Pod-level scheduling constraint based on exact Node label key/value matches.
+- The scheduler places the Pod only on a Node that has all specified labels. If no Node matches, the Pod remains Pending.
+
+```yaml
+spec:
+  nodeSelector:
+    size: Large
+```
+
+Useful commands:
+
+```bash
+kubectl get nodes --show-labels
+kubectl label nodes node01 color=blue
+kubectl get nodes node01 --show-labels
+kubectl get pods -o wide
+```
+
+### Node Affinity
+
+Node Affinity is more expressive than `nodeSelector`. Common operators include `In`, `NotIn`, `Exists`, `DoesNotExist`, `Gt`, and `Lt`.
+
+For a Deployment, Node Affinity belongs under `spec.template.spec`, because it is part of the Pod specification.
+
+Example using a required rule and an exact label value:
+
+```yaml
+spec:
+  template:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: color
+                    operator: In
+                    values:
+                      - blue
+      containers:
+        - name: nginx
+          image: nginx
+```
+
+- `requiredDuringSchedulingIgnoredDuringExecution` is a hard scheduling requirement. If no Node matches, the Pod cannot be scheduled.
+- `preferredDuringSchedulingIgnoredDuringExecution` is a soft preference.
+- `IgnoredDuringExecution` means changing/removing the matching label after scheduling does not evict the already-running Pod.
+- `In` checks whether the label value is one of the listed values.
+- `Exists` checks whether the label key exists. Do not include `values` with `Exists`.
+
+### Verified KodeKloud practice
+
+**Blue Deployment – node01 only**
+
+- Ensured Node `node01` had label `color=blue`.
+- Configured Deployment `blue` with required Node Affinity: key `color`, operator `In`, value `blue`.
+- Verified all 3 `blue` Pods were Running on `node01`.
+
+**Red Deployment – controlplane only**
+
+Task requirements:
+- Deployment: `red`
+- Image: `nginx`
+- Replicas: `2`
+- Node Affinity: `requiredDuringSchedulingIgnoredDuringExecution`
+- Match expression key: `node-role.kubernetes.io/control-plane`
+- Operator: `Exists`
+
+Manifest structure:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: red
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: red
+  template:
+    metadata:
+      labels:
+        app: red
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: Exists
+      containers:
+        - name: nginx
+          image: nginx
+```
+
+Verification:
+
+```bash
+kubectl get pods -o wide
+```
+
+Observed:
+- Both `red` Pods were `1/1 Running` on `controlplane`.
+- All 3 `blue` Pods were `1/1 Running` on `node01`.
+- KodeKloud Question 8/8 passed all checks, including the Node Affinity type, key, and operator.
+
+### CKA exam reminders
+
+- `nodeSelector` = simple exact key/value matching.
+- Node Affinity = more expressive label-based scheduling rules.
+- `required...` = hard rule; `preferred...` = soft preference.
+- `Exists` checks for a label key and takes no `values`.
+- In a Deployment, put Pod scheduling configuration under `spec.template.spec`.
+- Verify placement with `kubectl get pods -o wide`; read the `NODE` column.
+
+### Practice status
+
+- [x] Practised Node Selector using `color=blue`.
+- [x] Configured required Node Affinity with `In` to place `blue` Pods on `node01`.
+- [x] Configured required Node Affinity with `Exists` to place `red` Pods on `controlplane`.
+- [x] Verified Node placement and passed KodeKloud Scheduling Question 8/8.

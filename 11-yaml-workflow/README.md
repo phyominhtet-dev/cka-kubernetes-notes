@@ -236,3 +236,215 @@ kubectl get pod bee -o yaml
 ```
 
 **Recommended workflow:** generate a starter manifest when useful, edit only the required fields, apply it, and verify the result. Understand the YAML structure rather than memorizing boilerplate.
+
+
+## 12. Common Kubernetes YAML manifest templates
+
+These are starter templates for CKA practice. Change names, images, ports, labels and resource values to match the task. Apply each file with `kubectl apply -f <file>.yaml`.
+
+### 12.1 Pod — `pod.yaml`
+
+A Pod runs one or more containers. This example has one Nginx container.
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-pod
+  labels:
+    app: nginx
+spec:
+  containers:
+    - name: nginx
+      image: nginx:1.25
+      ports:
+        - containerPort: 80
+```
+
+### 12.2 Deployment — `deployment.yaml`
+
+A Deployment manages ReplicaSets and keeps the requested number of Pods running. The selector must match the Pod-template labels.
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.25
+          ports:
+            - containerPort: 80
+```
+
+### 12.3 Service — `service.yaml`
+
+A Service provides a stable network endpoint for matching Pods. Its selector must match the Pod labels.
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+spec:
+  type: ClusterIP
+  selector:
+    app: nginx
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP
+```
+
+### 12.4 Namespace — `namespace.yaml`
+
+A Namespace provides a logical scope for namespaced resources.
+
+```yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev
+```
+
+To create a resource in this Namespace, set `metadata.namespace: dev` in that resource, or use `kubectl apply -n dev -f <file>.yaml` where appropriate.
+
+### 12.5 ResourceQuota — `resourcequota.yaml`
+
+A ResourceQuota limits aggregate resource requests and limits across a Namespace. This example allows up to 4 CPU cores of requests, 4Gi of memory requests, 10 CPU cores of limits and 10Gi of memory limits.
+
+```yaml
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute-quota
+  namespace: dev
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 4Gi
+    limits.cpu: "10"
+    limits.memory: 10Gi
+```
+
+### 12.6 LimitRange — `limitrange.yaml`
+
+A LimitRange sets per-container or per-Pod defaults and constraints inside a Namespace. This example applies to each Container.
+
+```yaml
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: container-limits
+  namespace: dev
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "500m"
+        memory: 512Mi
+      defaultRequest:
+        cpu: "250m"
+        memory: 256Mi
+      min:
+        cpu: "100m"
+        memory: 128Mi
+      max:
+        cpu: "1"
+        memory: 1Gi
+```
+
+### 12.7 ConfigMap — `configmap.yaml`
+
+A ConfigMap stores non-confidential configuration data.
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  APP_ENV: "dev"
+  LOG_LEVEL: "info"
+```
+
+### 12.8 Secret — `secret.yaml`
+
+A Secret stores sensitive values. The values in this example are base64-encoded placeholders, not real credentials. Base64 is encoding, not encryption; protect access to Secrets and use appropriate cluster encryption and RBAC.
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: app-secret
+type: Opaque
+data:
+  username: dXNlcg==
+  password: cGFzc3dvcmQ=
+```
+
+### 12.9 Pod with resource requests and limits
+
+Resource requests are used by the scheduler when placing a Pod. Limits constrain container usage: CPU is throttled at its limit; memory-limit breaches can result in OOM termination.
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: resource-demo
+spec:
+  containers:
+    - name: app
+      image: nginx:1.25
+      resources:
+        requests:
+          cpu: "250m"
+          memory: 128Mi
+        limits:
+          cpu: "500m"
+          memory: 256Mi
+```
+
+### 12.10 Apply and verify templates
+
+```bash
+# Create or update a resource from a manifest
+kubectl apply -f pod.yaml
+
+# Apply all YAML files in a directory
+kubectl apply -f ./manifests/
+
+# Check resources in a Namespace
+kubectl get all -n dev
+
+# Inspect a specific resource
+kubectl describe deployment nginx-deployment
+
+# View the live YAML
+kubectl get deployment nginx-deployment -o yaml
+
+# Validate against the API server without persisting
+kubectl apply --dry-run=server -f deployment.yaml
+```
+
+### Manifest checklist
+
+- Check `apiVersion` and `kind`.
+- Check `metadata.name` and `metadata.namespace` where needed.
+- Check indentation and list hyphens.
+- For Deployments, make `spec.selector.matchLabels` match `spec.template.metadata.labels`.
+- For Services, make `spec.selector` match the target Pod labels.
+- Put container settings under `spec.template.spec.containers` for a Deployment, and under `spec.containers` for a Pod.
+- Do not put runtime-generated `status` fields in manifests.
+- Never commit real passwords, tokens, private keys or other credentials.

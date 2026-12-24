@@ -536,3 +536,45 @@ Interpretation:
 5. For application-level details, use `kubectl logs <pod-name> --previous`.
 
 Remember: `CrashLoopBackOff` is a waiting/back-off status; `OOMKilled` is a container termination reason. A Pod can show `CrashLoopBackOff` while its previous container's Last State reason is `OOMKilled`.
+
+
+## 14. Replace an immutable Pod after an edit fails
+
+Some Pod fields, including container resource requests and limits, cannot be changed on an existing Pod. If `kubectl edit pod <name>` reports that the Pod is invalid because an immutable field was changed, the edited temporary file may still be available at the path shown in the error.
+
+Example workflow:
+
+```bash
+kubectl edit pod elephant
+# Edit the required field, for example memory limit: 10Mi -> 20Mi.
+# If Kubernetes rejects the update, note the temporary YAML path
+# printed by kubectl, for example /tmp/kubectl-edit-3140034511.yaml.
+
+# Recreate the Pod from that edited file:
+kubectl replace --force -f /tmp/kubectl-edit-3140034511.yaml
+
+# Verify:
+kubectl get pod elephant
+kubectl describe pod elephant
+```
+
+Important syntax:
+
+- Correct: `kubectl replace --force -f <file.yaml>`
+- Incorrect: `kubectl replace pod --force -f <file.yaml>`
+- When `-f` supplies the manifest, do not add a separate resource type/name argument.
+- Use the exact temporary file path printed in your own terminal; the filename changes between edits.
+
+`kubectl replace --force` deletes and recreates the resource from the supplied manifest. This causes a brief outage and a new Pod identity (UID). Use it only when recreation is acceptable and preserve all required configuration. For a standalone Pod, verify that it becomes healthy after recreation. For a Deployment-managed Pod, normally update the Deployment's Pod template instead of force-replacing an individual managed Pod.
+
+Alternative manual workflow:
+
+```bash
+kubectl get pod elephant -o yaml > elephant.yaml
+# Edit elephant.yaml into a clean manifest: remove status and server-generated
+# metadata such as uid, resourceVersion, creationTimestamp and managedFields.
+kubectl delete pod elephant
+kubectl apply -f elephant.yaml
+```
+
+Exam reminder: `kubectl edit` failing does not mean the intended value was wrong; it may mean the field is immutable. Read the validation error, then recreate using the edited temporary file when appropriate.

@@ -448,3 +448,91 @@ kubectl apply --dry-run=server -f deployment.yaml
 - Put container settings under `spec.template.spec.containers` for a Deployment, and under `spec.containers` for a Pod.
 - Do not put runtime-generated `status` fields in manifests.
 - Never commit real passwords, tokens, private keys or other credentials.
+
+
+## 13. CKA troubleshooting — exact locations to inspect
+
+When a Pod is not healthy, use this quick navigation rather than reading the entire output.
+
+### First-pass commands
+
+```bash
+# Current Pod status and restart count
+kubectl get pods -o wide
+
+# Detailed Pod information, container state, resources and Events
+kubectl describe pod <pod-name>
+
+# Logs from the previous crashed container instance
+kubectl logs <pod-name> --previous
+
+# Current resource usage (requires Metrics Server and available metrics)
+kubectl top pod <pod-name>
+```
+
+### Where to look in `kubectl describe pod`
+
+| Symptom / question | Exact section in output | What to inspect |
+|---|---|---|
+| Why did the container last stop? | **Containers → Last State → Reason** | e.g. `OOMKilled`, `Error` |
+| What is the current container state? | **Containers → State** | `Running`, `Waiting`, `Terminated` and reason |
+| What memory limit is configured? | **Containers → Limits** | `memory` |
+| What memory request is configured? | **Containers → Requests** | `memory` |
+| What command or arguments does it run? | **Containers → Command / Args** | Application startup command and arguments |
+| Why could the Pod not schedule or start? | **Events** (at the bottom) | Warning messages and reasons |
+| Which Node hosts the Pod? | **Node** near the top | Node name and IP |
+| How many times did it restart? | **Containers → Restart Count** | Restart count |
+
+### Common symptoms and next checks
+
+| Symptom | Start here | Follow-up |
+|---|---|---|
+| `OOMKilled` | `describe` → **Last State → Reason** | Compare **Limits → memory** with application behavior; inspect `kubectl logs <pod> --previous` if useful |
+| `CrashLoopBackOff` | `describe` → **State / Last State** | `kubectl logs <pod> --previous`; then inspect Events |
+| `ImagePullBackOff` / `ErrImagePull` | **Events** and container image details | Check image name, tag, registry access and pull Secrets |
+| `Pending` | **Events** and **Conditions** | Check scheduling errors, requests, taints/tolerations and node selectors |
+| `CreateContainerConfigError` | **Events** | Check referenced ConfigMaps, Secrets and volume/configuration names |
+| `FailedMount` | **Events** and **Volumes / Mounts** | Check PVC, Secret, ConfigMap and volume configuration |
+| `Error` with non-zero exit code | **Last State → Exit Code / Reason** | Check previous container logs and startup command |
+
+### Example: identify OOMKilled
+
+In the elephant practice question, the relevant output was:
+
+```text
+Last State:
+  Terminated:
+    Reason: OOMKilled
+    Exit Code: 137
+
+Limits:
+  memory: 10Mi
+
+Requests:
+  memory: 5Mi
+
+Args:
+  --vm
+  1
+  --vm-bytes
+  15M
+  --vm-hang
+  1
+```
+
+Interpretation:
+
+- **Last State → Reason: OOMKilled** is the direct evidence for the quiz answer.
+- **Limits → memory: 10Mi** is the configured container memory limit.
+- **Args → --vm-bytes 15M** shows the stress program was instructed to allocate 15M. This is an application argument, not a live memory-usage measurement.
+- `kubectl top pod elephant` reports current usage only when Metrics Server is available and metrics can be collected; a rapidly crashing container may not remain visible long enough.
+
+### Exam shortcut
+
+1. Run `kubectl get pods` to identify the failing Pod.
+2. Run `kubectl describe pod <pod-name>`.
+3. For a crash, go directly to **Last State → Reason**.
+4. For scheduling or startup problems, inspect **Events**.
+5. For application-level details, use `kubectl logs <pod-name> --previous`.
+
+Remember: `CrashLoopBackOff` is a waiting/back-off status; `OOMKilled` is a container termination reason. A Pod can show `CrashLoopBackOff` while its previous container's Last State reason is `OOMKilled`.

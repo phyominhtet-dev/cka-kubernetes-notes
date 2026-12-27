@@ -578,3 +578,176 @@ kubectl apply -f elephant.yaml
 ```
 
 Exam reminder: `kubectl edit` failing does not mean the intended value was wrong; it may mean the field is immutable. Read the validation error, then recreate using the edited temporary file when appropriate.
+
+
+## 15. Static Pods — CKA hands-on lab
+
+### Core concept
+
+A Static Pod is managed directly by the Kubelet on one specific Node from a local Pod manifest file. The Kubelet watches its configured static Pod manifest directory and creates/reconciles the Pod from files in that directory.
+
+- Static Pods are not scheduled by the kube-scheduler.
+- The Node whose Kubelet watches the manifest directory is the Node where the Static Pod runs.
+- The API server may show a **Mirror Pod** for a Static Pod. The mirror is a representation; the Kubelet manages the actual Static Pod locally.
+- Deleting the Mirror Pod with `kubectl delete pod` does not remove the local manifest. The Kubelet recreates the Pod while the manifest remains.
+- To remove a Static Pod permanently, remove its manifest file from the active static Pod path on that Node.
+
+### Default path versus configured path
+
+For kubeadm, the usual default static Pod manifest directory is:
+
+```bash
+/etc/kubernetes/manifests
+```
+
+This is **not universal**. The active path is configured for each Kubelet. Find the Kubelet config path from its process arguments:
+
+```bash
+ps aux | grep kubelet
+```
+
+For example, if the process includes:
+
+```text
+--config=/var/lib/kubelet/config.yaml
+```
+
+Inspect the configured static Pod path:
+
+```bash
+grep -i staticPodPath /var/lib/kubelet/config.yaml
+```
+
+Example from the node01 lab:
+
+```yaml
+staticPodPath: /etc/just-to-mess-with-you
+```
+
+Always inspect the config on the **Node that hosts the Static Pod**. Do not assume every Node uses the kubeadm default path.
+
+### Create a Static Pod (lab example)
+
+Task: create a Static Pod named `static-busybox` on the controlplane Node, using image `busybox`, in the `default` namespace, running `sleep 1000`.
+
+Generate a starter manifest without creating a normal Pod:
+
+```bash
+kubectl run static-busybox --image=busybox --dry-run=client -o yaml --command -- sleep 1000 > static-busybox.yaml
+```
+
+Edit and check the manifest. The key Pod fields should include:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: static-busybox
+  namespace: default
+spec:
+  containers:
+    - name: static-busybox
+      image: busybox
+      command: ["sleep", "1000"]
+  restartPolicy: Never
+```
+
+The file is made into a Static Pod manifest by placing it in the **active manifest directory watched by the controlplane Kubelet**. In this lab, the controlplane used `/etc/kubernetes/manifests/`:
+
+```bash
+cp static-busybox.yaml /etc/kubernetes/manifests/
+kubectl get pods -A -o wide
+```
+
+The Pod appeared as `static-busybox-controlplane` in the `default` namespace, with Node `controlplane`. Kubelet appends the Node name to the Static Pod's visible Pod name.
+
+Important:
+- `--dry-run=client -o yaml` only generates YAML; it does not create a Pod.
+- Do not use `kubectl apply -f` or `kubectl create -f` to create this Static Pod. The Kubelet creates it after the manifest is placed in its configured directory.
+- `nodeName` is not required when the manifest is placed in the target Node's active static Pod directory; that Node's Kubelet owns the manifest.
+- Add resource requests/limits only when the task asks for them.
+
+### Verify and remove a Static Pod
+
+Check Pod name, namespace, status and Node:
+
+```bash
+kubectl get pods -A -o wide
+```
+
+Delete the visible Pod through the API:
+
+```bash
+kubectl delete pod static-busybox-controlplane
+```
+
+If the manifest file remains, the Kubelet recreates the Static Pod. To remove it permanently, delete the corresponding manifest file on the Node:
+
+```bash
+rm <active-staticPodPath>/static-busybox.yaml
+```
+
+### Lab question: find and delete only static-greenbox on node01
+
+The lab had two Nodes, `controlplane` and `node01`. The task was to delete `static-greenbox` only and leave `static-busybox` in place.
+
+1. Identify the Node hosting the Static Pod:
+
+   ```bash
+   kubectl get pods -A -o wide
+   ```
+
+2. SSH to the Node shown in the `NODE` column (in this task, `node01`):
+
+   ```bash
+   ssh node01
+   ```
+
+3. Do not assume `/etc/kubernetes/manifests` is active. On node01, that directory was empty. Inspect the Kubelet process:
+
+   ```bash
+   ps aux | grep kubelet
+   ```
+
+4. Read the config path shown by the Kubelet process. In this lab it was:
+
+   ```bash
+   cat /var/lib/kubelet/config.yaml
+   ```
+
+5. Find the active directory:
+
+   ```bash
+   grep -i staticPodPath /var/lib/kubelet/config.yaml
+   ```
+
+   The lab's node01 config showed:
+
+   ```yaml
+   staticPodPath: /etc/just-to-mess-with-you
+   ```
+
+6. List that directory, identify the manifest for `static-greenbox`, and remove **only that file**:
+
+   ```bash
+   ls -l /etc/just-to-mess-with-you/
+   rm /etc/just-to-mess-with-you/<static-greenbox-manifest>.yaml
+   ```
+
+7. Return to controlplane with `exit`, then verify:
+
+   ```bash
+   kubectl get pods -A -o wide
+   ```
+
+   Confirm `static-greenbox-node01` is gone and `static-busybox-controlplane` remains.
+
+### Exam shortcuts and traps
+
+- `staticPodPath` in the Kubelet configuration is the source of truth for the active manifest directory.
+- The path can differ between Nodes; inspect the Node that hosts the target Static Pod.
+- `ls -l <directory> | wc -l` counts the `total` header too. For a simple file count, use `ls -1 <directory> | wc -l`.
+- A file named `static-busybox.yaml` in the active manifest directory results in a visible Pod name such as `static-busybox-controlplane`.
+- `kubectl delete pod` removes the Mirror Pod, not the local manifest; the Kubelet recreates the Static Pod.
+- Removing the manifest file from the active path is the durable removal method.
+- Be careful to delete only the requested manifest; do not remove other control-plane manifests.

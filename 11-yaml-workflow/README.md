@@ -751,3 +751,175 @@ The lab had two Nodes, `controlplane` and `node01`. The task was to delete `stat
 - `kubectl delete pod` removes the Mirror Pod, not the local manifest; the Kubelet recreates the Static Pod.
 - Removing the manifest file from the active path is the durable removal method.
 - Be careful to delete only the requested manifest; do not remove other control-plane manifests.
+
+## 16. PriorityClass and Pod preemption — CKA hands-on lab
+
+### Core concepts
+
+A **PriorityClass** is a cluster-scoped resource that defines a numeric priority for Pods. A Pod refers to it through `spec.priorityClassName`.
+
+- Higher numeric value means higher scheduling priority.
+- PriorityClass is cluster-scoped; it is not created inside a Namespace.
+- `globalDefault: true` makes a PriorityClass the default for Pods that do not specify `priorityClassName`. If no global default applies, a Pod's priority is normally `0`.
+- The API server's priority admission controller resolves `priorityClassName` and populates the Pod's numeric `spec.priority`.
+- A Pod's priority cannot be changed in place. To change it, recreate the Pod with the new PriorityClass.
+- Priority does not add Node capacity. Preemption may evict lower-priority Pods when that makes room for a higher-priority Pod.
+
+### Built-in PriorityClasses
+
+Kubernetes provides these built-in classes:
+
+| Name | Value |
+|---|---:|
+| `system-cluster-critical` | `2000000000` |
+| `system-node-critical` | `2000001000` |
+
+Both use `PreemptLowerPriority` as their preemption policy. These values are in the system-reserved range; ordinary custom PriorityClass values must not exceed `1000000000`.
+
+Inspect PriorityClasses:
+
+```bash
+kubectl get priorityclass
+kubectl describe priorityclass system-node-critical
+```
+
+### Create custom PriorityClasses
+
+Example: create `high-priority` with value `100000`, preempt lower-priority Pods, and do not make it the global default.
+
+```bash
+kubectl create priorityclass high-priority \
+  --value=100000 \
+  --preemption-policy=PreemptLowerPriority
+```
+
+The `--global-default` flag defaults to `false`, so it can be omitted when the task says not to make the class a global default. `--description` is optional unless the task asks for a description.
+
+Create a lower-priority class:
+
+```bash
+kubectl create priorityclass low-priority --value=1000
+```
+
+Verify:
+
+```bash
+kubectl get priorityclass
+kubectl describe priorityclass high-priority
+```
+
+Important: `PriorityClass.value` is immutable. If it was created with the wrong value, delete and recreate the PriorityClass with the correct value. Do not expect `kubectl edit` or ordinary `kubectl replace` to update it.
+
+### Create Pods that use a PriorityClass
+
+`kubectl run` does not provide a `--priorityclass` flag. Generate a starter Pod manifest, add `priorityClassName` under `spec`, then create the Pod.
+
+```bash
+kubectl run low-prio-pod --image=nginx --dry-run=client -o yaml > low-prio-pod.yaml
+vim low-prio-pod.yaml
+```
+
+Relevant manifest:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: low-prio-pod
+spec:
+  priorityClassName: low-priority
+  containers:
+    - name: nginx
+      image: nginx
+```
+
+Create it:
+
+```bash
+kubectl create -f low-prio-pod.yaml
+```
+
+A Pod can use a different class by setting `spec.priorityClassName: high-priority`.
+
+Verify the class and resolved numeric priority:
+
+```bash
+kubectl get pods -o custom-columns="NAME:.metadata.name,CLASS:.spec.priorityClassName,PRIORITY:.spec.priority"
+```
+
+Example:
+
+```text
+NAME           CLASS           PRIORITY
+high-prio-pod  high-priority   100000
+low-prio-pod   low-priority    1000
+```
+
+Remember the distinction:
+- `kubectl get priorityclass` lists PriorityClass definitions.
+- `kubectl get pods` lists Pods.
+- Pods do not appear in the PriorityClass list; inspect `spec.priorityClassName` on the Pod to see which class they use.
+
+### Preemption lab: why a Pod remains Pending
+
+In the lab, `critical-app` had no PriorityClass, so its priority was `0`. The `low-app` Pod used `low-priority` (value `1000`) and occupied most of the available Node memory. The higher-priority `low-app` could not be preempted by `critical-app`.
+
+Inspect the Pod and its scheduling Events:
+
+```bash
+kubectl describe pod critical-app
+```
+
+A relevant Event was similar to:
+
+```text
+FailedScheduling
+Insufficient memory
+No preemption victims found for incoming pod
+```
+
+Interpretation: the incoming Pod had no higher priority than the existing workload, so it could not evict that lower-priority-class Pod.
+
+### Change a Pod's PriorityClass: delete and recreate
+
+The final lab task was to make `critical-app` use `high-priority` and reach Running.
+
+1. Export the existing Pod manifest:
+
+   ```bash
+   kubectl get pod critical-app -o yaml > critical-app.yaml
+   ```
+
+2. Edit the manifest:
+   - Add `priorityClassName: high-priority` under `spec`.
+   - Remove the existing numeric `priority: 0` field. The API server will populate the correct numeric value from the PriorityClass.
+   - Preserve the required container configuration. Remove server-generated metadata and status if preparing a clean manifest from a full live export.
+
+3. Delete and recreate the Pod:
+
+   ```bash
+   kubectl delete pod critical-app
+   kubectl create -f critical-app.yaml
+   ```
+
+4. Verify:
+
+   ```bash
+   kubectl get pods
+   kubectl describe pod critical-app
+   kubectl get pod critical-app -o jsonpath='{.spec.priorityClassName}{" "}{.spec.priority}{"\n"}'
+   ```
+
+With the higher priority, the scheduler can preempt a lower-priority Pod (the lab's `low-app`) to make enough room for `critical-app`. Confirm the actual result with `kubectl get pods`; preemption depends on whether evicting eligible Pods makes the incoming Pod schedulable.
+
+### Exam shortcuts and traps
+
+- PriorityClass is **cluster-scoped**; Pod is **namespaced**.
+- Pod field: `spec.priorityClassName`.
+- The numeric `spec.priority` is populated by Kubernetes; do not manually set a conflicting value.
+- `kubectl run` has no `--priorityclass` option. Generate YAML with `--dry-run=client -o yaml`, add the field, and create/apply the manifest.
+- `globalDefault` defaults to `false` for a newly created PriorityClass unless specified otherwise.
+- `PreemptLowerPriority` allows a higher-priority Pod to preempt eligible lower-priority Pods; `Never` prevents that Pod from preempting others.
+- Preemption is not guaranteed to make a Pod schedulable. The scheduler considers whether removing eligible victims will satisfy the incoming Pod's scheduling requirements.
+- `PriorityClass.value` and a Pod's assigned priority are not edited in place; recreate the relevant resource when the task requires a different value or class.
+- `kubectl replace --force -f <file.yaml>` deletes and recreates a resource. Use it only when the disruption is acceptable. For this lab, an explicit delete followed by create made the Pod recreation steps clear.

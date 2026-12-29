@@ -923,3 +923,94 @@ With the higher priority, the scheduler can preempt a lower-priority Pod (the la
 - Preemption is not guaranteed to make a Pod schedulable. The scheduler considers whether removing eligible victims will satisfy the incoming Pod's scheduling requirements.
 - `PriorityClass.value` and a Pod's assigned priority are not edited in place; recreate the relevant resource when the task requires a different value or class.
 - `kubectl replace --force -f <file.yaml>` deletes and recreates a resource. Use it only when the disruption is acceptable. For this lab, an explicit delete followed by create made the Pod recreation steps clear.
+
+
+## 17. Multiple Schedulers — CKA hands-on lab
+
+### Core concepts
+
+A Kubernetes cluster can run more than one scheduler. A Pod can select a specific scheduler by setting `spec.schedulerName`.
+
+- The default scheduler name is `default-scheduler` when no custom scheduler is specified.
+- A Pod that sets `schedulerName: my-scheduler` is handled by the custom scheduler named `my-scheduler`.
+- The `schedulerName` field belongs under the Pod's `spec`, not under `metadata`.
+- The custom scheduler must be running and configured with a matching scheduler profile.
+
+### Deploy a custom scheduler using the live default scheduler image
+
+The lab required the custom scheduler to use exactly the same image as the default scheduler. Because the Kubernetes version can change during cluster upgrades, read the image from the live default scheduler Pod instead of hard-coding a version.
+
+Get the current image:
+
+```bash
+kubectl get pod kube-scheduler-controlplane -n kube-system -o jsonpath='{.spec.containers[0].image}'
+```
+
+Inspect the provided manifest:
+
+```bash
+cat /root/my-scheduler.yaml
+```
+
+Update the container `image:` in `/root/my-scheduler.yaml` with the exact image returned by the live Pod, then apply the manifest:
+
+```bash
+kubectl apply -f /root/my-scheduler.yaml
+```
+
+Verify the custom scheduler Pod:
+
+```bash
+kubectl get pods -n kube-system
+```
+
+The lab noted that the custom scheduler may take approximately 15–30 seconds to reach `Running`.
+
+### Configure a Pod to use the custom scheduler
+
+The final lab task used the provided manifest `/root/nginx-pod.yaml`. Add `schedulerName: my-scheduler` under `spec`:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx
+spec:
+  schedulerName: my-scheduler
+  containers:
+    - image: nginx
+      name: nginx
+```
+
+Create the Pod in the default Namespace:
+
+```bash
+kubectl apply -f /root/nginx-pod.yaml
+```
+
+Verify status and Node placement:
+
+```bash
+kubectl get pods -A -o wide
+kubectl describe pod nginx
+```
+
+### Lab result
+
+The lab's final check passed both requirements:
+
+- **Uses custom scheduler:** passed.
+- **Status: Running:** passed.
+
+The terminal output showed the `my-scheduler` Pod Running in `kube-system` and the `nginx` Pod Running in the `default` Namespace.
+
+### Exam shortcuts and traps
+
+- **Trigger words:** custom scheduler, scheduler name, exact same image as default scheduler.
+- Use the live default scheduler image with the JSONPath command; do not hard-code a version.
+- Put `schedulerName` under Pod `spec`.
+- The scheduler name in the Pod must match the custom scheduler's configured profile name.
+- Applying the scheduler manifest deploys the scheduler; applying the Pod manifest creates the workload. They are separate steps.
+- A Pod can remain Pending if its selected scheduler is unavailable or cannot schedule it. Inspect Pod Events and scheduler logs when troubleshooting.
+- Wait for the custom scheduler and workload Pod to become Running before checking the lab.
+
